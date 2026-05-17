@@ -110,4 +110,4 @@ pnpm install && pnpm dev
 - **Per-tenant retrieval scope, always** — every query is scoped to `tenant_id`. There's no path through the code where a tenant could ever see another tenant's chunks. This is the kind of thing you build once at the start because retrofitting it is hell.
 - **Channels are adapters, not concerns leaking through the codebase** — the `GroundedAnswerer` doesn't know it's answering on Slack. The answer shape is canonical; the channel adapter handles all platform-specific rendering. Adding a fourth channel is one new adapter, not a sweep through the system.
 
-— Sam (sameer.mavle@gmail.com · github.com/SamSon1402)
+— Sameer ( · github.com/SamSon1402)
