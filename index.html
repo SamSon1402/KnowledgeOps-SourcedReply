@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KnowledgeOps-SourcedReply — RAG with Sources | Rivulo</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #8b5cf6;
+            --primary-glow: rgba(139, 92, 246, 0.4);
+            --secondary: #a855f7;
+            --accent: #ec4899;
+            --info: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg-dark: #0c0a18;
+            --bg-card: #161229;
+            --bg-elevated: #20193b;
+            --text-primary: #f8fafc;
+            --text-secondary: #a8a4c2;
+            --text-muted: #6b6688;
+            --border: #2e2a4d;
+            --know-gradient: linear-gradient(135deg, #8b5cf6 0%, #a855f7 40%, #ec4899 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Sora', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse at 0% 100%, rgba(139, 92, 246, 0.14) 0%, transparent 50%),
+                radial-gradient(ellipse at 100% 0%, rgba(236, 72, 153, 0.10) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(168, 85, 247, 0.04) 0%, transparent 70%);
+        }
+
+        .header {
+            background: linear-gradient(180deg, rgba(139, 92, 246, 0.06) 0%, transparent 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 2rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+        }
+
+        .header-content {
+            max-width: 1800px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo { display: flex; align-items: center; gap: 0.75rem; }
+
+        .logo-icon {
+            width: 46px;
+            height: 46px;
+            background: var(--know-gradient);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            position: relative;
+        }
+
+        .logo-icon::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: var(--know-gradient);
+            border-radius: 14px;
+            z-index: -1;
+            opacity: 0.5;
+            filter: blur(8px);
+        }
+
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 800;
+            background: var(--know-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-subtitle {
+            font-size: 0.6rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 500;
+        }
+
+        .header-badges { display: flex; gap: 0.4rem; }
+
+        .badge {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 0.35rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.65rem;
+            color: var(--text-secondary);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .badge.live {
+            background: rgba(139, 92, 246, 0.15);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .badge.live::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: var(--primary);
+            border-radius: 50%;
+            margin-right: 5px;
+            animation: livePulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--primary-glow); }
+            50% { opacity: 0.6; box-shadow: 0 0 0 8px transparent; }
+        }
+
+        .main { max-width: 1800px; margin: 0 auto; padding: 1.5rem 2rem; }
+
+        .hero { text-align: center; margin-bottom: 1.5rem; }
+
+        .hero h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            margin-bottom: 0.4rem;
+            background: var(--know-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .hero p { color: var(--text-secondary); font-size: 1rem; }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 1.25rem;
+        }
+
+        @media (max-width: 1300px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(180deg, rgba(32, 25, 59, 0.6) 0%, transparent 100%);
+        }
+
+        .card-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-body { padding: 1.25rem; }
+
+        /* Channel chooser */
+        .channel-tabs {
+            display: flex;
+            gap: 0.4rem;
+            margin-bottom: 1rem;
+        }
+
+        .channel-tab {
+            padding: 0.45rem 0.85rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .channel-tab.active {
+            border-color: var(--primary);
+            background: rgba(139, 92, 246, 0.15);
+            color: var(--primary);
+        }
+
+        /* Slack-like chat */
+        .chat-container {
+            background: var(--bg-elevated);
+            border-radius: 12px;
+            min-height: 540px;
+            max-height: 600px;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .chat-msg {
+            display: flex;
+            gap: 0.75rem;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
+        .avatar.user {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+        }
+
+        .avatar.bot {
+            background: var(--know-gradient);
+            color: white;
+            position: relative;
+        }
+
+        .avatar.bot::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: var(--know-gradient);
+            border-radius: 10px;
+            z-index: -1;
+            opacity: 0.4;
+            filter: blur(6px);
+        }
+
+        .msg-content { flex: 1; min-width: 0; }
+
+        .msg-header {
+            display: flex;
+            align-items: baseline;
+            gap: 0.5rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .msg-name {
+            font-weight: 700;
+            font-size: 0.85rem;
+        }
+
+        .msg-time {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .msg-badge {
+            font-size: 0.6rem;
+            padding: 0.1rem 0.45rem;
+            border-radius: 4px;
+            background: var(--bg-dark);
+            color: var(--text-secondary);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .msg-badge.high { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .msg-badge.med { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .msg-badge.low { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+        .msg-text {
+            font-size: 0.85rem;
+            line-height: 1.55;
+            color: var(--text-primary);
+        }
+
+        .msg-text.bot-reply {
+            background: var(--bg-dark);
+            border-left: 3px solid var(--primary);
+            padding: 0.75rem 0.9rem;
+            border-radius: 0 8px 8px 0;
+            margin-top: 0.2rem;
+        }
+
+        .source-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            background: rgba(139, 92, 246, 0.15);
+            border: 1px solid rgba(139, 92, 246, 0.4);
+            color: var(--primary);
+            padding: 0.1rem 0.5rem;
+            border-radius: 12px;
+            font-size: 0.65rem;
+            font-family: 'Fira Code', monospace;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 0 0.15rem;
+            transition: all 0.2s;
+            vertical-align: 1px;
+        }
+
+        .source-pill:hover {
+            background: rgba(139, 92, 246, 0.3);
+            transform: translateY(-1px);
+        }
+
+        .source-pill.stale {
+            background: rgba(245, 158, 11, 0.15);
+            border-color: rgba(245, 158, 11, 0.4);
+            color: var(--warning);
+        }
+
+        .msg-meta-row {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            margin-top: 0.6rem;
+            padding-top: 0.55rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .meta-chip {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .stale-warning {
+            background: rgba(245, 158, 11, 0.1);
+            border-left: 2px solid var(--warning);
+            padding: 0.4rem 0.6rem;
+            border-radius: 0 6px 6px 0;
+            margin-top: 0.4rem;
+            font-size: 0.7rem;
+            color: var(--warning);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 0.3rem;
+            padding: 0.5rem 0;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--primary);
+            border-radius: 50%;
+            animation: typingBounce 1.2s infinite;
+        }
+
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingBounce {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-6px); opacity: 1; }
+        }
+
+        /* Input */
+        .chat-input-wrap {
+            margin-top: 1rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .chat-input {
+            flex: 1;
+            padding: 0.85rem 1rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: 'Sora', sans-serif;
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .chat-input:focus { border-color: var(--primary); }
+
+        .chat-send {
+            padding: 0.85rem 1.5rem;
+            background: var(--know-gradient);
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        /* Suggestion chips */
+        .suggestions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.6rem;
+        }
+
+        .suggestion-chip {
+            padding: 0.35rem 0.7rem;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .suggestion-chip:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* Sidebar */
+        .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+
+        /* RAG pipeline */
+        .pipeline-stages {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .pipeline-stage {
+            background: var(--bg-elevated);
+            border-radius: 10px;
+            padding: 0.7rem 0.85rem;
+            position: relative;
+            border-left: 3px solid var(--border);
+            transition: all 0.3s;
+        }
+
+        .pipeline-stage.active {
+            border-left-color: var(--primary);
+            background: rgba(139, 92, 246, 0.08);
+        }
+
+        .pipeline-stage.done {
+            border-left-color: var(--success);
+        }
+
+        .pipeline-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .pipeline-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .pipeline-time {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+        }
+
+        .pipeline-detail {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+            margin-top: 0.25rem;
+        }
+
+        .pipeline-stage.active .pipeline-detail { color: var(--primary); }
+        .pipeline-stage.done .pipeline-detail { color: var(--success); }
+
+        /* Sources panel */
+        .sources-list {
+            max-height: 280px;
+            overflow-y: auto;
+        }
+
+        .source-item {
+            display: flex;
+            gap: 0.6rem;
+            padding: 0.7rem;
+            background: var(--bg-elevated);
+            border-radius: 10px;
+            margin-bottom: 0.4rem;
+            border-left: 3px solid var(--primary);
+            animation: slideIn 0.3s ease;
+        }
+
+        .source-item.stale {
+            border-left-color: var(--warning);
+        }
+
+        .source-icon {
+            width: 30px;
+            height: 30px;
+            background: rgba(139, 92, 246, 0.2);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9rem;
+            flex-shrink: 0;
+        }
+
+        .source-item.stale .source-icon {
+            background: rgba(245, 158, 11, 0.2);
+        }
+
+        .source-content { flex: 1; min-width: 0; }
+
+        .source-title {
+            font-size: 0.75rem;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .source-meta {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+            margin-top: 0.2rem;
+        }
+
+        .source-score {
+            font-size: 0.65rem;
+            font-weight: 700;
+            font-family: 'Fira Code', monospace;
+            color: var(--primary);
+        }
+
+        /* KB stats */
+        .kb-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.5rem;
+        }
+
+        .kb-stat {
+            background: var(--bg-elevated);
+            border-radius: 10px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .kb-stat-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            font-family: 'Fira Code', monospace;
+            color: var(--primary);
+        }
+
+        .kb-stat-value.warn { color: var(--warning); }
+        .kb-stat-value.success { color: var(--success); }
+        .kb-stat-value.info { color: var(--info); }
+
+        .kb-stat-label {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 0.2rem;
+        }
+
+        /* Coverage map */
+        .coverage-grid {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 2px;
+            padding: 4px;
+            background: var(--bg-dark);
+            border-radius: 8px;
+        }
+
+        .coverage-cell {
+            aspect-ratio: 1;
+            border-radius: 2px;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .coverage-cell:hover {
+            transform: scale(1.2);
+            z-index: 10;
+        }
+
+        /* Source preview tooltip */
+        .source-preview {
+            position: fixed;
+            background: var(--bg-card);
+            border: 1px solid var(--primary);
+            border-radius: 10px;
+            padding: 0.9rem;
+            max-width: 360px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+            z-index: 200;
+            display: none;
+            animation: slideIn 0.2s ease;
+        }
+
+        .source-preview.show { display: block; }
+
+        .source-preview-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 0.4rem;
+        }
+
+        .source-preview-quote {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            font-style: italic;
+            line-height: 1.5;
+            padding: 0.6rem 0.75rem;
+            background: var(--bg-elevated);
+            border-left: 2px solid var(--primary);
+            border-radius: 0 6px 6px 0;
+        }
+
+        .source-preview-meta {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            font-family: 'Fira Code', monospace;
+            margin-top: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Loading overlay */
+        .processing-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(12, 10, 24, 0.97);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .processing-overlay.active { display: flex; }
+
+        .rag-anim {
+            width: 120px;
+            height: 120px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            margin-bottom: 2rem;
+        }
+
+        .rag-patch {
+            background: var(--primary);
+            border-radius: 4px;
+            animation: ragPulse 1.5s ease-in-out infinite;
+        }
+
+        .rag-patch:nth-child(2) { animation-delay: 0.1s; background: var(--secondary); }
+        .rag-patch:nth-child(3) { animation-delay: 0.2s; }
+        .rag-patch:nth-child(4) { animation-delay: 0.3s; background: var(--accent); }
+        .rag-patch:nth-child(5) { animation-delay: 0.4s; background: var(--secondary); }
+        .rag-patch:nth-child(6) { animation-delay: 0.5s; }
+        .rag-patch:nth-child(7) { animation-delay: 0.6s; background: var(--accent); }
+        .rag-patch:nth-child(8) { animation-delay: 0.7s; }
+        .rag-patch:nth-child(9) { animation-delay: 0.8s; }
+        .rag-patch:nth-child(10) { animation-delay: 0.9s; background: var(--secondary); }
+        .rag-patch:nth-child(11) { animation-delay: 1s; }
+        .rag-patch:nth-child(12) { animation-delay: 1.1s; background: var(--accent); }
+        .rag-patch:nth-child(13) { animation-delay: 1.2s; background: var(--accent); }
+        .rag-patch:nth-child(14) { animation-delay: 1.3s; }
+        .rag-patch:nth-child(15) { animation-delay: 1.4s; background: var(--secondary); }
+        .rag-patch:nth-child(16) { animation-delay: 1.5s; }
+
+        @keyframes ragPulse {
+            0%, 100% { opacity: 0.3; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1); }
+        }
+
+        .processing-text { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .processing-stage {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 1.5rem;
+            font-family: 'Fira Code', monospace;
+        }
+        .processing-progress {
+            width: 280px;
+            height: 5px;
+            background: var(--bg-elevated);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .processing-bar {
+            height: 100%;
+            background: var(--know-gradient);
+            width: 0%;
+            transition: width 0.3s;
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.85rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1000;
+        }
+
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast-icon { font-size: 1.3rem; }
+        .toast-title { font-size: 0.85rem; font-weight: 600; }
+        .toast-message { font-size: 0.7rem; color: var(--text-muted); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">📚</div>
+                <div>
+                    <div class="logo-text">KnowledgeOps-SourcedReply</div>
+                    <div class="logo-subtitle">Rivulo · RAG with verifiable sources</div>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge live">● Indexed</span>
+                <span class="badge">Hybrid retrieval</span>
+                <span class="badge">Source-grounded</span>
+                <span class="badge">Stale-doc aware</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="hero">
+            <h1>📚 Stop being everyone's search engine.</h1>
+            <p>Ops questions answered from your own docs — with every fact linked to the exact source paragraph.</p>
+        </div>
+
+        <div class="workspace">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">💬 Ask Rivulo</h3>
+                    <div style="display: flex; gap: 0.4rem;">
+                        <span class="badge" id="chCount">0 questions today</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="channel-tabs">
+                        <div class="channel-tab active" data-ch="slack">
+                            <span>💬</span> #ops-questions
+                        </div>
+                        <div class="channel-tab" data-ch="teams">
+                            <span>📊</span> Teams · Finance
+                        </div>
+                        <div class="channel-tab" data-ch="whatsapp">
+                            <span>📱</span> WhatsApp · Field
+                        </div>
+                    </div>
+
+                    <div class="chat-container" id="chatContainer">
+                        <div class="chat-msg">
+                            <div class="avatar bot">R</div>
+                            <div class="msg-content">
+                                <div class="msg-header">
+                                    <span class="msg-name">Rivulo</span>
+                                    <span class="msg-time">just now</span>
+                                    <span class="msg-badge">system</span>
+                                </div>
+                                <div class="msg-text">
+                                    👋 I've indexed <strong>147 docs</strong> across Drive, Notion, Confluence, and SharePoint. Try asking me something — every answer comes with clickable sources you can verify.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="chat-input-wrap">
+                        <input class="chat-input" id="chatInput" placeholder="Ask anything — 'when does our Acme contract renew?'" onkeypress="if(event.key==='Enter') sendQuery()">
+                        <button class="chat-send" onclick="sendQuery()">Send →</button>
+                    </div>
+
+                    <div class="suggestions">
+                        <div class="suggestion-chip" onclick="quickAsk(0)">When does our Acme contract renew?</div>
+                        <div class="suggestion-chip" onclick="quickAsk(1)">What's our refund policy for EU customers?</div>
+                        <div class="suggestion-chip" onclick="quickAsk(2)">Who approves PO over £10K?</div>
+                        <div class="suggestion-chip" onclick="quickAsk(3)">How do I onboard a new supplier?</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">⚡ RAG Pipeline</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="pipeline-stages" id="pipelineStages">
+                            <div class="pipeline-stage" id="stage-embed">
+                                <div class="pipeline-row">
+                                    <span class="pipeline-name">① Embed query</span>
+                                    <span class="pipeline-time" id="time-embed">—</span>
+                                </div>
+                                <div class="pipeline-detail">text-embedding-3-small · 1536d</div>
+                            </div>
+                            <div class="pipeline-stage" id="stage-retrieve">
+                                <div class="pipeline-row">
+                                    <span class="pipeline-name">② Hybrid retrieve</span>
+                                    <span class="pipeline-time" id="time-retrieve">—</span>
+                                </div>
+                                <div class="pipeline-detail">BM25 + cosine · top-k=20</div>
+                            </div>
+                            <div class="pipeline-stage" id="stage-rerank">
+                                <div class="pipeline-row">
+                                    <span class="pipeline-name">③ Rerank</span>
+                                    <span class="pipeline-time" id="time-rerank">—</span>
+                                </div>
+                                <div class="pipeline-detail">cross-encoder · top-5</div>
+                            </div>
+                            <div class="pipeline-stage" id="stage-generate">
+                                <div class="pipeline-row">
+                                    <span class="pipeline-name">④ Generate w/ citations</span>
+                                    <span class="pipeline-time" id="time-generate">—</span>
+                                </div>
+                                <div class="pipeline-detail">claude-sonnet-4.5 · grounded</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📊 KB Health</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="kb-stats">
+                            <div class="kb-stat">
+                                <div class="kb-stat-value">147</div>
+                                <div class="kb-stat-label">Docs indexed</div>
+                            </div>
+                            <div class="kb-stat">
+                                <div class="kb-stat-value info">12,840</div>
+                                <div class="kb-stat-label">Chunks</div>
+                            </div>
+                            <div class="kb-stat">
+                                <div class="kb-stat-value success" id="answeredStat">0</div>
+                                <div class="kb-stat-label">Answered</div>
+                            </div>
+                            <div class="kb-stat">
+                                <div class="kb-stat-value warn">8</div>
+                                <div class="kb-stat-label">Stale docs</div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 1rem;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                                <span style="font-size: 0.75rem; font-weight: 600;">Source Coverage Map</span>
+                                <span style="font-size: 0.6rem; color: var(--text-muted); font-family: 'Fira Code';">last 24h activity</span>
+                            </div>
+                            <div class="coverage-grid" id="coverageGrid"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📑 Retrieved Sources</h3>
+                        <span style="font-size: 0.65rem; color: var(--text-muted);" id="srcCount">0 sources</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="sources-list" id="sourcesList">
+                            <div style="color: var(--text-muted); font-size: 0.8rem; text-align: center; padding: 1.5rem;">
+                                Ask a question to see retrieved sources
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="source-preview" id="sourcePreview"></div>
+
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="rag-anim">
+            <div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div>
+            <div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div>
+            <div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div>
+            <div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div><div class="rag-patch"></div>
+        </div>
+        <div class="processing-text">Indexing knowledge base...</div>
+        <div class="processing-stage" id="processingStage">Loading documents...</div>
+        <div class="processing-progress">
+            <div class="processing-bar" id="processingBar"></div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon">✅</span>
+        <div class="toast-content">
+            <div class="toast-title" id="toastTitle">Ready</div>
+            <div class="toast-message" id="toastMessage">KB online</div>
+        </div>
+    </div>
+
+    <script>
+        // Pre-baked Q&A with rich source attribution
+        const knowledgeBase = [
+            {
+                q: 'when does our acme contract renew',
+                qMatch: ['acme', 'contract', 'renew'],
+                pipeline: [80, 140, 60, 920],
+                confidence: 96,
+                badge: 'high',
+                answer: (s) => `Your <strong>Acme Industries</strong> master services agreement renews on <strong>14 March 2027</strong> ${s[0]}. Auto-renewal is enabled with a <strong>90-day opt-out window</strong> ${s[1]} — so the latest you can cancel without renewing is <strong>14 December 2026</strong>. The current annual value is <strong>£284,000</strong> with a <strong>4% RPI uplift clause</strong> ${s[2]}.`,
+                sources: [
+                    { title: 'Acme MSA v3.docx', icon: '📄', meta: 'Drive · Legal/2024 · §2.1', updated: '4 months ago', stale: false, score: 0.94, quote: 'This Agreement shall commence on 14 March 2024 and continue for three years until 14 March 2027 unless terminated earlier.' },
+                    { title: 'Acme MSA v3.docx', icon: '📄', meta: 'Drive · Legal/2024 · §11.4', updated: '4 months ago', stale: false, score: 0.91, quote: 'Either party may terminate by providing written notice at least 90 days prior to the renewal date.' },
+                    { title: 'Contracts tracker', icon: '📊', meta: 'Sheets · Ops/contracts', updated: '2 weeks ago', stale: false, score: 0.88, quote: 'Acme | £284,000 | 4% RPI annual uplift | next review 14/12/2026.' }
+                ]
+            },
+            {
+                q: "what's our refund policy for eu customers",
+                qMatch: ['refund', 'policy', 'eu', 'customers'],
+                pipeline: [75, 155, 70, 1080],
+                confidence: 89,
+                badge: 'high',
+                answer: (s) => `Under our <strong>EU consumer policy</strong>, customers have a <strong>14-day cooling-off period</strong> from delivery to request a full refund ${s[0]}, with no reason required. For B2B orders the policy is stricter — only <strong>defects covered under the 24-month warranty</strong> ${s[1]} qualify. Refunds are processed within <strong>10 business days</strong> ${s[2]} via the original payment method.`,
+                sources: [
+                    { title: 'EU Returns Policy 2024', icon: '📕', meta: 'Notion · Customer Ops', updated: '3 weeks ago', stale: false, score: 0.93, quote: 'EU consumers benefit from a statutory 14-day right of withdrawal from the date of delivery.' },
+                    { title: 'B2B Terms — Annex C', icon: '📄', meta: 'Drive · Legal/Terms', updated: '8 months ago', stale: true, score: 0.87, quote: 'Defects manifesting within 24 months of delivery shall be remedied at the supplier\'s expense.' },
+                    { title: 'Finance SOP', icon: '📘', meta: 'Confluence · Finance/Refunds', updated: '6 weeks ago', stale: false, score: 0.82, quote: 'Approved refunds must be processed within 10 business days using the original payment instrument.' }
+                ]
+            },
+            {
+                q: 'who approves po over £10k',
+                qMatch: ['approves', 'po', 'over', '10k', 'purchase'],
+                pipeline: [60, 130, 55, 780],
+                confidence: 94,
+                badge: 'high',
+                answer: (s) => `Approvals depend on the PO band. <strong>£10K–£25K</strong> requires sign-off from your <strong>department head + Finance Controller</strong> ${s[0]}. <strong>Above £25K</strong> additionally needs the <strong>CFO</strong> ${s[1]}. Anything above <strong>£100K</strong> goes to the <strong>board procurement committee</strong>. All bands require <strong>3 quotes on file</strong> ${s[2]} unless the supplier is on the preferred list.`,
+                sources: [
+                    { title: 'Procurement Authority Matrix', icon: '📑', meta: 'SharePoint · Finance/Policy', updated: '5 weeks ago', stale: false, score: 0.96, quote: 'Tier B (£10K–£25K): requires Department Head and Finance Controller approval prior to commitment.' },
+                    { title: 'Procurement Authority Matrix', icon: '📑', meta: 'SharePoint · Finance/Policy', updated: '5 weeks ago', stale: false, score: 0.95, quote: 'Tier C (£25K–£100K): CFO approval required in addition to Tier B signatories.' },
+                    { title: 'Procurement Handbook §4', icon: '📙', meta: 'Confluence · Procurement', updated: '11 weeks ago', stale: false, score: 0.84, quote: 'All Purchase Orders over £10K shall be supported by no fewer than three documented supplier quotes.' }
+                ]
+            },
+            {
+                q: 'how do i onboard a new supplier',
+                qMatch: ['onboard', 'new', 'supplier', 'vendor'],
+                pipeline: [90, 160, 65, 1140],
+                confidence: 87,
+                badge: 'high',
+                answer: (s) => `New supplier onboarding has <strong>5 steps</strong>: (1) Send the <strong>supplier questionnaire</strong> ${s[0]} via DocuSign, (2) collect <strong>VAT cert + insurance + bank verification</strong> ${s[1]}, (3) run <strong>KYB checks via Onfido</strong>, (4) Finance creates the vendor record in NetSuite, (5) Procurement adds them to the approved list. Typical turnaround is <strong>7–10 business days</strong> ${s[2]}.`,
+                sources: [
+                    { title: 'Supplier Onboarding SOP', icon: '📘', meta: 'Confluence · Procurement', updated: '7 weeks ago', stale: false, score: 0.92, quote: 'Step 1: Issue the standard supplier questionnaire via DocuSign and obtain electronic signature before proceeding.' },
+                    { title: 'KYB Requirements 2024', icon: '🛡️', meta: 'Notion · Compliance', updated: '4 months ago', stale: false, score: 0.86, quote: 'Required documentation: VAT registration certificate, public liability insurance (£5M minimum), bank account verification letter.' },
+                    { title: 'Procurement Handbook §2', icon: '📙', meta: 'Confluence · Procurement', updated: '11 weeks ago', stale: false, score: 0.79, quote: 'Onboarding SLA is 7–10 business days from receipt of complete documentation.' }
+                ]
+            }
+        ];
+
+        const channels = {
+            slack: { name: '#ops-questions', userAvatar: 'JC', userName: 'James C.' },
+            teams: { name: 'Teams · Finance', userAvatar: 'AB', userName: 'Anita B.' },
+            whatsapp: { name: 'WhatsApp · Field', userAvatar: 'MK', userName: 'Marcus K.' }
+        };
+
+        let currentChannel = 'slack';
+        let questionsCount = 0;
+        let answeredCount = 0;
+        let allSources = [];
+
+        function init() {
+            renderCoverage();
+            // Channel switching
+            document.querySelectorAll('.channel-tab').forEach(tab => {
+                tab.addEventListener('click', () => {
+                    document.querySelectorAll('.channel-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    currentChannel = tab.dataset.ch;
+                });
+            });
+        }
+
+        function renderCoverage() {
+            const grid = document.getElementById('coverageGrid');
+            grid.innerHTML = Array.from({length: 64}, (_, i) => {
+                const intensity = Math.random();
+                const hue = 260 + Math.random() * 50; // purple to pink
+                const light = 15 + intensity * 35;
+                return `<div class="coverage-cell" style="background: hsl(${hue}, 70%, ${light}%);"></div>`;
+            }).join('');
+        }
+
+        function quickAsk(idx) {
+            const sample = knowledgeBase[idx];
+            document.getElementById('chatInput').value = sample.q;
+            sendQuery();
+        }
+
+        function sendQuery() {
+            const input = document.getElementById('chatInput');
+            const q = input.value.trim();
+            if (!q) return;
+
+            input.value = '';
+            const ch = channels[currentChannel];
+
+            // User message
+            addUserMsg(q, ch);
+
+            // Find best match
+            const match = findMatch(q);
+
+            // Show typing indicator + pipeline animation
+            const typing = addTypingIndicator();
+            animatePipeline(match, () => {
+                typing.remove();
+                addBotReply(match);
+                renderSources(match.sources);
+            });
+
+            questionsCount++;
+            answeredCount++;
+            document.getElementById('chCount').textContent = `${questionsCount} questions today`;
+            document.getElementById('answeredStat').textContent = answeredCount;
+        }
+
+        function findMatch(q) {
+            const lower = q.toLowerCase();
+            let best = null;
+            let bestScore = 0;
+            knowledgeBase.forEach(kb => {
+                const score = kb.qMatch.filter(w => lower.includes(w)).length;
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = kb;
+                }
+            });
+
+            // Fallback if no match
+            if (!best || bestScore === 0) {
+                return {
+                    q: q,
+                    pipeline: [85, 170, 90, 1200],
+                    confidence: 42,
+                    badge: 'low',
+                    answer: (s) => `I couldn't find a confident answer for that. ${s[0]} contains tangentially related info, but I'd flag this to ops rather than guess. Want me to escalate to <strong>#ops-leads</strong> or draft a new doc?`,
+                    sources: [
+                        { title: 'General FAQ', icon: '❓', meta: 'Notion · Ops', updated: '2 months ago', stale: false, score: 0.42, quote: 'No exact match found in indexed content.' }
+                    ]
+                };
+            }
+            return best;
+        }
+
+        function addUserMsg(text, ch) {
+            const c = document.getElementById('chatContainer');
+            const now = new Date();
+            const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            const msg = document.createElement('div');
+            msg.className = 'chat-msg';
+            msg.innerHTML = `
+                <div class="avatar user">${ch.userAvatar}</div>
+                <div class="msg-content">
+                    <div class="msg-header">
+                        <span class="msg-name">${ch.userName}</span>
+                        <span class="msg-time">${time}</span>
+                    </div>
+                    <div class="msg-text">${escapeHTML(text)}</div>
+                </div>
+            `;
+            c.appendChild(msg);
+            c.scrollTop = c.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const c = document.getElementById('chatContainer');
+            const typing = document.createElement('div');
+            typing.className = 'chat-msg';
+            typing.innerHTML = `
+                <div class="avatar bot">R</div>
+                <div class="msg-content">
+                    <div class="msg-header">
+                        <span class="msg-name">Rivulo</span>
+                        <span class="msg-time">thinking…</span>
+                    </div>
+                    <div class="typing-indicator">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                </div>
+            `;
+            c.appendChild(typing);
+            c.scrollTop = c.scrollHeight;
+            return typing;
+        }
+
+        function animatePipeline(match, done) {
+            const stages = ['embed', 'retrieve', 'rerank', 'generate'];
+            const times = match.pipeline;
+            let total = 0;
+
+            stages.forEach(s => {
+                document.getElementById(`stage-${s}`).classList.remove('active', 'done');
+                document.getElementById(`time-${s}`).textContent = '—';
+            });
+
+            let cumDelay = 0;
+            stages.forEach((s, i) => {
+                setTimeout(() => {
+                    document.getElementById(`stage-${s}`).classList.add('active');
+                }, cumDelay);
+
+                cumDelay += times[i] * 0.6; // speed up display
+
+                setTimeout(() => {
+                    document.getElementById(`stage-${s}`).classList.remove('active');
+                    document.getElementById(`stage-${s}`).classList.add('done');
+                    document.getElementById(`time-${s}`).textContent = times[i] + 'ms';
+                }, cumDelay);
+            });
+
+            const totalMs = cumDelay + 200;
+            setTimeout(done, totalMs);
+        }
+
+        function addBotReply(match) {
+            const c = document.getElementById('chatContainer');
+            const now = new Date();
+            const time = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            const totalTime = match.pipeline.reduce((s, t) => s + t, 0);
+
+            // Generate source pills
+            const pills = match.sources.map((src, i) =>
+                `<span class="source-pill ${src.stale ? 'stale' : ''}" data-src="${i}" onclick="showSourcePreview(event, ${i})">📎 [${i + 1}]</span>`
+            );
+
+            const answerHtml = match.answer(pills);
+            const hasStale = match.sources.some(s => s.stale);
+
+            const badgeClass = match.badge;
+            const badgeText = badgeClass === 'high' ? `confidence ${match.confidence}%` :
+                              badgeClass === 'med' ? `partial match ${match.confidence}%` :
+                              `low confidence ${match.confidence}%`;
+
+            const msg = document.createElement('div');
+            msg.className = 'chat-msg';
+            msg.innerHTML = `
+                <div class="avatar bot">R</div>
+                <div class="msg-content">
+                    <div class="msg-header">
+                        <span class="msg-name">Rivulo</span>
+                        <span class="msg-time">${time}</span>
+                        <span class="msg-badge ${badgeClass}">${badgeText}</span>
+                    </div>
+                    <div class="msg-text bot-reply">
+                        ${answerHtml}
+                        ${hasStale ? `
+                            <div class="stale-warning">
+                                ⚠️ One source is &gt;6 months old — verify before relying on it.
+                            </div>
+                        ` : ''}
+                        <div class="msg-meta-row">
+                            <span class="meta-chip">⚡ ${totalTime}ms</span>
+                            <span class="meta-chip">📑 ${match.sources.length} sources</span>
+                            <span class="meta-chip">🎯 ${Math.round(match.sources[0].score * 100)}% top match</span>
+                            <span class="meta-chip">🤖 sonnet-4.5</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            // Store sources on the msg for click handler
+            msg._sources = match.sources;
+            c.appendChild(msg);
+            c.scrollTop = c.scrollHeight;
+
+            allSources = match.sources;
+        }
+
+        function renderSources(sources) {
+            const list = document.getElementById('sourcesList');
+            list.innerHTML = sources.map((s, i) => `
+                <div class="source-item ${s.stale ? 'stale' : ''}">
+                    <div class="source-icon">${s.icon}</div>
+                    <div class="source-content">
+                        <div class="source-title">[${i + 1}] ${s.title}</div>
+                        <div class="source-meta">${s.meta} · ${s.updated}</div>
+                    </div>
+                    <div class="source-score">${(s.score * 100).toFixed(0)}%</div>
+                </div>
+            `).join('');
+            document.getElementById('srcCount').textContent = `${sources.length} sources`;
+        }
+
+        function showSourcePreview(event, idx) {
+            const preview = document.getElementById('sourcePreview');
+            const src = allSources[idx];
+            if (!src) return;
+
+            preview.innerHTML = `
+                <div class="source-preview-title">${src.icon} ${src.title}</div>
+                <div class="source-preview-quote">"${src.quote}"</div>
+                <div class="source-preview-meta">
+                    <span>${src.meta}</span>
+                    <span>${(src.score * 100).toFixed(0)}% match · ${src.updated}</span>
+                </div>
+            `;
+
+            const rect = event.target.getBoundingClientRect();
+            preview.style.left = Math.min(window.innerWidth - 380, rect.left) + 'px';
+            preview.style.top = (rect.bottom + 8) + 'px';
+            preview.classList.add('show');
+
+            setTimeout(() => {
+                document.addEventListener('click', hidePreview, { once: true });
+            }, 100);
+        }
+
+        function hidePreview() {
+            document.getElementById('sourcePreview').classList.remove('show');
+        }
+
+        function escapeHTML(s) {
+            const d = document.createElement('div');
+            d.textContent = s;
+            return d.innerHTML;
+        }
+
+        function showToast(title, message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // Loading sim on first open
+        function showLoadingSplash() {
+            const overlay = document.getElementById('processingOverlay');
+            const bar = document.getElementById('processingBar');
+            const stage = document.getElementById('processingStage');
+            overlay.classList.add('active');
+
+            const stages = [
+                'Loading documents...',
+                'Chunking content...',
+                'Generating embeddings...',
+                'Building hybrid index...',
+                'Calibrating reranker...',
+                'KB online.'
+            ];
+
+            let progress = 0;
+            let stageIdx = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 18 + 10;
+                if (progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+
+                const newStage = Math.floor((progress / 100) * stages.length);
+                if (newStage !== stageIdx && newStage < stages.length) {
+                    stageIdx = newStage;
+                    stage.textContent = stages[stageIdx];
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        overlay.classList.remove('active');
+                        showToast('KB Indexed', '147 docs · 12,840 chunks ready');
+                    }, 300);
+                }
+            }, 70);
+        }
+
+        init();
+        showLoadingSplash();
+    </script>
+</body>
+</html>
